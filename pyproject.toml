@@ -1,7 +1,10 @@
 [project]
 name = "mivport-immich"
 version = "0.1.0"
-description = "Match Immich photos to mivport places"
+description = "Find Immich photos taken at harbours and anchorages, and publish the ones you choose on mivport"
+readme = "README.md"
+license = "GPL-2.0-only"
+license-files = ["LICENSE", "mivport_immich/web/vendor/LICENSE-*.txt"]
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.27",

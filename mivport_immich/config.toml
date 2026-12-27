@@ -5,7 +5,7 @@ mivport_url = "https://mivport.nukifla.com"
 outline_margin_m = 100
 
 # mode: "auto"   suggest this type by itself
-#       "manual" only offered when you pick a place yourself (review page, step 2)
+#       "manual" only offered when you pick a place yourself
 #       "off"    never
 # radius_m: how far a photo may be from a place that has no outline.
 [kinds]

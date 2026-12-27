@@ -1,7 +1,6 @@
 import io
 import json
 import re
-import shutil
 import time
 
 import httpx
@@ -13,7 +12,7 @@ from mivport_immich.images import ImageError, prepare, scaled
 from mivport_immich.library import InputError, Library
 from mivport_immich.upload import Uploader
 from test_all import LAT, LON, M, photo, place
-from test_review import ROOT, FakeMivport, immich
+from test_review import FakeMivport, immich
 
 X, Y = "c530d254-b06f-4874-ab51-ae9939de11c5", "osm:w5"
 
@@ -82,7 +81,6 @@ class Server:
 
 @pytest.fixture
 def up(tmp_path):
-    shutil.copy(ROOT / "config.toml", tmp_path)
     (tmp_path / "data").mkdir()
     fake = FakeMivport()
     fake.items = [place(X, 100), place(Y, -100)]

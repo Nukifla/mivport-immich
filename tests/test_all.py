@@ -7,7 +7,7 @@ import pytest
 from shapely.geometry import box
 
 from mivport_immich import report
-from mivport_immich.config import Config, ConfigError, Kind, Zone, immich_login, load
+from mivport_immich.config import Config, ConfigError, Kind, Zone, immich_login, immich_url, load, save_immich
 from mivport_immich.immich import Immich, ImmichError
 from mivport_immich.match import INSIDE, NEAR, NO_GPS, NONE, PRIVATE, UNCLEAR, VISIT, match_all
 from mivport_immich.places import Index, Mivport, MivportError, Place, add_outlines
@@ -197,11 +197,31 @@ def test_report_escapes(tmp_path):
 
 
 def test_config(tmp_path, monkeypatch):
-    from pathlib import Path
-    assert set(load(Path(__file__).parent.parent).auto) == {"marina", "harbour", "anchorage", "mooring"}
+    assert set(load(tmp_path).auto) == {"marina", "harbour", "anchorage", "mooring"}
     for k in ("IMMICH_URL", "IMMICH_API_KEY"):
         monkeypatch.delenv(k, raising=False)
-    with pytest.raises(ConfigError):
-        immich_login(tmp_path)
-    (tmp_path / ".env").write_text("IMMICH_URL=https://i.test/api/\nIMMICH_API_KEY='k'\n")
+    assert immich_login(tmp_path) is None
+    (tmp_path / ".env").write_text("# mine\nIMMICH_URL=https://i.test/api/\nIMMICH_API_KEY='k'\n")
     assert immich_login(tmp_path) == ("https://i.test", "k")
+    save_immich(tmp_path, "https://new.test", "k2")  # what the page saved wins
+    assert immich_login(tmp_path) == ("https://new.test", "k2")
+    assert (tmp_path / "data" / "immich.json").stat().st_mode & 0o077 == 0
+    for bad in ("immich.local:2283", "", "ftp://x"):
+        with pytest.raises(ConfigError, match="http://"):
+            immich_url(bad)
+
+
+def test_immich_check():
+    def server(permissions):
+        def answer(r):
+            if r.url.path == "/api/server/version":
+                return httpx.Response(200, json={"major": 3, "minor": 3, "patch": 3})
+            return httpx.Response(200, json={"permissions": permissions})
+        return Immich("https://i.test", "k", httpx.MockTransport(answer))
+    server(["all"]).check()
+    server(["asset.read", "asset.view", "asset.download", "user.read"]).check()
+    with pytest.raises(ImmichError, match="asset.view, asset.download$"):
+        server(["asset.read", "user.read"]).check()
+    moved = Immich("http://i.test", "k", httpx.MockTransport(lambda r: httpx.Response(301, headers={"location": "https://i.test/"})))
+    with pytest.raises(ImmichError, match="sends visitors on to https://i.test/"):
+        moved.check()

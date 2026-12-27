@@ -25,19 +25,36 @@ class InputError(Exception):
 
 
 class Library:
-    def __init__(self, root: Path, immich: Immich, mivport: Mivport | None = None):
+    def __init__(self, root: Path, immich: Immich | None, mivport: Mivport | None = None):
         self.root = root
         self.lock = threading.RLock()  # held by whoever uses this from more than one thread
         self.immich = immich
+        self.progress = ""  # what a scan is doing, for the page
         self.cfg = config.load(root)
         self.mivport = mivport or Mivport(self.cfg.mivport_url, root / "data" / "places")
         self.store = Store(root / "data" / "state.sqlite")
         self.places: dict[str, Place] = {}
         self.aliases: dict[str, str] = {}
         self.matches: list[Match] = []
+        self.by_photo: dict[str, Match] = {}
         self.kind_order: list[str] = []
 
+    def connect(self, url: str, key: str) -> None:
+        """Use this Immich from now on, if it works. Without a key, the saved one stays."""
+        url = config.immich_url(url)
+        if not key and self.immich and url == self.immich.url:
+            key = self.immich.key
+        if not key:
+            raise InputError("Enter the API key.")
+        immich = Immich(url, key)
+        immich.check()
+        config.save_immich(self.root, url, key)
+        with self.lock:
+            self.immich = immich
+
     def scan(self, progress: Callable[[int], None] = lambda n: None) -> None:
+        if self.immich is None:
+            raise InputError("Connect to Immich first, in Settings.")
         self.immich.version()
         self.store.replace_photos(self.immich.scan(progress))
 
@@ -142,7 +159,8 @@ class Library:
             })
         n = Counter(m.best.place.kind for m in self.matches if m.status in SURE)
         return {
-            "photos": photos, "places": places, "immich_url": str(self.immich.http.base_url).removesuffix("/api/"),
+            "photos": photos, "places": places, "immich_url": self.immich.url if self.immich else "",
+            "setup": "connect" if self.immich is None else None if self.kind_order else "scan",  # what is still to be done
             "kinds": [{"name": k, "mode": self.cfg.kinds[k].mode, "radius_m": self.cfg.kinds[k].radius_m,
                        "photos": n[k]} for k in self.kind_order],
             "zones": [{"name": z.name, "radius_m": z.radius_m} for z in self.cfg.zones],

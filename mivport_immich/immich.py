@@ -10,6 +10,7 @@ import httpx
 from .store import Photo
 
 MIN_VERSION = (3, 2)
+PERMISSIONS = ("asset.read", "asset.view", "asset.download", "user.read")
 
 
 class ImmichError(Exception):
@@ -18,6 +19,7 @@ class ImmichError(Exception):
 
 class Immich:
     def __init__(self, url: str, key: str, transport: httpx.BaseTransport | None = None):
+        self.url, self.key = url, key
         # Redirects are not followed, so the key only ever goes to this server.
         self.http = httpx.Client(base_url=url + "/api", headers={"x-api-key": key, "User-Agent": "mivport-immich"},
                                  timeout=60, transport=transport)
@@ -31,12 +33,22 @@ class Immich:
             raise ImmichError("Immich refused the API key (401)")
         if r.status_code == 403:
             raise ImmichError(f"the API key lacks a permission for {path} (403); it needs asset.read and user.read")
+        if r.is_redirect:
+            raise ImmichError(f"{self.url} sends visitors on to {r.headers.get('location')}; use that address")
         if r.status_code != 200:
             raise ImmichError(f"{method} {path}: HTTP {r.status_code} {r.text[:200]}")
         try:
             return r.json()
         except ValueError as e:
-            raise ImmichError(f"{path} did not return JSON; is IMMICH_URL right?") from e
+            raise ImmichError(f"{path} did not return JSON; is this the address of Immich?") from e
+
+    def check(self) -> None:
+        """Can the address and key be used for everything needed here?"""
+        self.version()
+        has = self._json("GET", "/api-keys/me")["permissions"]
+        missing = [p for p in PERMISSIONS if p not in has and "all" not in has]
+        if missing:
+            raise ImmichError(f"The API key lacks these permissions: {', '.join(missing)}")
 
     def version(self) -> str:
         v = self._json("GET", "/server/version")

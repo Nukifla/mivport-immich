@@ -5,6 +5,7 @@
   --line: light-dark(#dadce0, #363c45);
   --accent: light-dark(#1d64a8, #7db8f0); --accent-fg: light-dark(#ffffff, #10151b);
   --ok: light-dark(#188038, #5fc77f); --ok-fg: light-dark(#ffffff, #10151b);
+  --no: light-dark(#c5221f, #f28b82);
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -85,10 +86,10 @@ section .bar { position: sticky; top: -1rem; background: var(--bg); padding: .5r
 .tile .do button:hover { background: var(--line) }
 .tile.pick { border-color: var(--ok) }
 .pick button.is-pick { background: var(--ok) !important; color: var(--ok-fg) }
-.tile.skip img { opacity: .3 }
+.tile.skip img, .pic.skip img { opacity: .3 }
 .tile.done { border-color: var(--accent) }
 .tile .on { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .6rem; font-size: .88rem }
-.skip button.is-skip { font-weight: 650 }
+.skip button.is-skip { background: var(--no) !important; color: var(--ok-fg) }
 
 dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--fg); padding: 1.1rem; max-width: min(44rem, 94vw); max-height: 90dvh; overflow: auto }
 dialog::backdrop { background: #000a }
@@ -106,6 +107,9 @@ dialog::backdrop { background: #000a }
 #chooser li button { width: 100%; display: flex; gap: .6rem; text-align: left; border: 0; border-radius: 6px }
 #chooser li span:first-child { flex: 1 }
 #prefs { width: 44rem }
+.setup { max-width: 34rem; margin: 2rem auto }
+.setup > * + *, .immich > * + * { margin-top: .9rem }
+.immich label { display: grid; gap: .25rem }
 #up { width: 38rem }
 #up > * + * { margin-top: .9rem }
 #up form { display: grid; gap: .7rem }

@@ -1,24 +1,19 @@
 import json
-import shutil
 import threading
 import tomllib
-from pathlib import Path
 
 import httpx
 import pytest
 
 from mivport_immich import config
 from mivport_immich.account import Account
-from mivport_immich.config import ConfigError, Kind
+from mivport_immich.config import DEFAULTS, ConfigError, Kind
 from mivport_immich.immich import Immich
 from mivport_immich.library import InputError, Library
 from mivport_immich.places import GONE, MivportError
 from mivport_immich.server import make_server
 from mivport_immich.places import Place
 from test_all import LAT, LON, M, photo, place
-
-ROOT = Path(__file__).parent.parent
-
 
 class FakeMivport:
     items = [place("x", 100), place("y", -100), place("cafe1", 20, "cafe"), place("far", 5000)]
@@ -48,7 +43,6 @@ def immich(handler=lambda r: httpx.Response(200, content=b"jpg", headers={"conte
 
 @pytest.fixture
 def lib(tmp_path):
-    shutil.copy(ROOT / "config.toml", tmp_path)
     lib = Library(tmp_path, immich(), FakeMivport())
     lib.store.replace_photos([photo("clear", 100), photo("mid", at="2026-08-01T12:00:00Z"), photo("nogps", gps=False)])
     lib.load()
@@ -116,8 +110,9 @@ def test_nearby_lists_manual_kinds(lib):
 
 
 def test_saving_kinds_keeps_the_rest_of_the_file(lib):
-    path = lib.root / "config.toml"
-    before = path.read_text()
+    path = lib.root / "data" / "config.toml"
+    assert not path.exists()
+    before = DEFAULTS.read_text()
     lib.set_kinds({"cafe": Kind("auto", 80), "brand_new": Kind("manual", 60)})
     after = path.read_text()
     kinds = tomllib.loads(after)["kinds"]
@@ -258,3 +253,22 @@ def test_web_refuses_other_sites(web):
         assert c.post("/api/choose", headers=own | h, content=body).status_code == 403
     assert c.post("/api/choose", headers={"Content-Type": "application/json"}, content=body).status_code == 403
     assert all(p["state"] == "" for p in c.get("/api/state").json()["photos"])
+
+
+def test_first_start(tmp_path, monkeypatch):
+    lib = Library(tmp_path, None, FakeMivport())
+    assert lib.state()["setup"] == "connect" and lib.state()["photos"] == []
+    with pytest.raises(InputError, match="Connect to Immich"):
+        lib.scan()
+    monkeypatch.setattr(Immich, "check", lambda self: None)
+    with pytest.raises(InputError, match="API key"):
+        lib.connect("https://i.test", "")
+    lib.connect("https://i.test/", "secret")
+    s = lib.state()
+    assert (s["setup"], s["immich_url"]) == ("scan", "https://i.test") and "secret" not in json.dumps(s)
+    lib.connect("https://i.test", "")  # the saved key stays
+    with pytest.raises(InputError, match="API key"):
+        lib.connect("https://other.test", "")  # but never goes to another server
+    lib.store.replace_photos([photo("clear", 100)])
+    lib.load()
+    assert lib.state()["setup"] is None

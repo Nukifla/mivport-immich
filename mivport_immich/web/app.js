@@ -59,9 +59,13 @@ function groups() {
 }
 const label = id => id === UNCLEAR ? 'Unclear' : S.places[id].label;
 
+/** The photos of one group that the Show filter lets through. */
 function visible(photos) {
   const show = $('show').value;
-  return show === 'all' ? photos : photos.filter(p => p.state === ({ pick: 'pick', done: 'done' }[show] ?? ''));
+  if (show === 'all') return photos;
+  if (show !== 'todo') return photos.filter(p => p.state === show);
+  // To review: a place stays, with its picked and skipped photos, until its last photo is decided.
+  return photos.some(p => !p.state) ? photos.filter(p => p.state !== 'done') : [];
 }
 
 /** The groups as listed on the left: [id, photos]. */
@@ -109,6 +113,7 @@ function open(id) {
 }
 
 function drawMain() {
+  if (S.setup) return drawSetup();
   const photos = visible(groups().get(current) ?? []);
   const main = $('main');
   if (!current) {
@@ -359,7 +364,7 @@ function view(p) {
   const caption = h('textarea', { value: p.caption, maxLength: 500, disabled: p.state === 'done', placeholder: 'Caption (optional, public)', 'aria-label': 'Caption',
     onchange: run(() => set([p], { caption: caption.value.trim() })) });
   dlg.replaceChildren(
-    h('div.pic', {}, h('img', { src: src(p, 'preview'), alt: '' })),
+    h('div.pic' + (p.state === 'skip' ? '.skip' : ''), {}, h('img', { src: src(p, 'preview'), alt: '' })),
     h('div.side', {},
       h('div.bar', {}, h('span.dim', {}, `${i + 1} of ${seq.length}`), h('button', { onclick: () => dlg.close() }, 'Close')),
       h('div', {}, h('h3', {}, at ? at.label : 'Place not chosen'), h('p.dim', {}, at ? kindName(at.kind) : 'Close to more than one place')),
@@ -386,7 +391,10 @@ async function decide(state) {
   await toggle(p, state);
   if (viewing !== p || !$('viewer').open) return;
   view(p);
-  if (p.state && p.state !== before) step(1);
+  if (!p.state || p.state === before) return;
+  // On to the next photo still to review, from the start again after the last.
+  const i = seq.indexOf(p), next = [...seq.slice(i + 1), ...seq.slice(0, i)].find(x => !x.state);
+  if (next) view(next); else step(1);
 }
 
 document.addEventListener('keydown', e => {
@@ -408,6 +416,59 @@ async function privateZone(p) {
   toast('Private zone added. You can remove it in Settings.');
 }
 
+// ---------- Immich ----------
+
+function immichForm() {
+  const isNew = !S.immich_url;
+  const url = h('input', { type: 'url', value: S.immich_url, placeholder: 'https://immich.example.org', required: true });
+  const key = h('input', { type: 'password', autocomplete: 'off', placeholder: isNew ? '' : 'Saved. Leave empty to keep it.' });
+  const button = h('button.main-action', { type: 'submit' }, isNew ? 'Connect' : 'Save');
+  return h('form.immich', { noValidate: true, onsubmit: run(async e => {
+    e.preventDefault();
+    button.disabled = true;
+    try { await api('/api/immich', { url: url.value, key: key.value.trim() }); } finally { button.disabled = false; }
+    $('prefs').close();
+    S.setup = 'scan';
+    S.immich_url = url.value;
+    current = null;
+    await firstScan();
+  }) },
+    h('label', {}, 'Address', url),
+    h('label', {}, 'API key', key),
+    h('p.dim', {}, 'To make a key, open Immich, click your picture, then Account settings, API keys, New API key. Give it these permissions: asset.read, asset.view, asset.download and user.read. The key is saved on this computer only.'),
+    h('div.bar', {}, h('span'), button));
+}
+
+let scanError = '';
+/** What the page shows until the first photos are in. */
+function drawSetup() {
+  $('main').replaceChildren(...(S.setup === 'connect'
+    ? [h('div.setup', {}, h('h2', {}, 'Connect to Immich'),
+        h('p', {}, 'Your photos are matched to places here on this computer. Nothing is published until you choose photos and upload them.'), immichForm())]
+    : [h('div.setup', {}, h('h2', {}, scanError ? 'Could not read your photos' : 'Reading your photos'),
+        h('p', {}, scanError || 'The first time can take a few minutes.'),
+        scanError && h('button', { onclick: run(firstScan) }, 'Try again'))]));
+}
+
+/** Read Immich again, showing how far it is. */
+async function scan() {
+  let on = true;
+  const timer = setInterval(async () => {
+    const { text } = await api('/api/progress').catch(() => ({}));
+    if (on && text) $('total').textContent = text;
+  }, 700);
+  try { await reload('/api/scan', {}); } finally { on = false; clearInterval(timer); drawNav(); }
+}
+
+async function firstScan() {
+  scanError = '';
+  drawSetup();
+  try {
+    await scan();
+    toast(S.photos.length ? `Found ${photosN(S.photos.length)} at places on mivport` : 'None of your photos were taken near a place on mivport');
+  } catch (e) { scanError = e.message; drawSetup(); }
+}
+
 // ---------- settings ----------
 
 function settings() {
@@ -427,6 +488,7 @@ function settings() {
   const again = fn => run(async () => { await fn(); settings(); });
   dlg.replaceChildren(
     h('div.bar', {}, h('h2', {}, 'Settings'), h('button', { onclick: () => dlg.close() }, 'Close')),
+    h('h3', {}, 'Immich'), immichForm(),
     h('h3', {}, 'Types of places'),
     h('p.dim', {}, 'Auto: suggested for photos nearby. Manual: only listed when you change a place. Off: never. The distance is used for places without an outline.'),
     h('table', {}, h('tr', {}, ['Type', 'Mode', 'Distance (m)', 'Matched photos'].map(t => h('th', {}, t))),
@@ -473,7 +535,7 @@ const busy = (b, fn) => run(async () => {
 });
 $('scan').onclick = busy($('scan'), async () => {
   const had = S.photos.length;
-  await reload('/api/scan', {});
+  await scan();
   toast(S.photos.length > had ? `${photosN(S.photos.length - had)} more to look at` : 'No new matching photos');
 });
 $('recheck').onclick = busy($('recheck'), async () => {
@@ -490,4 +552,5 @@ run(async () => {
   await loadAccount().catch(e => toast(`mivport: ${e.message}`));
   forgetPlaces();
   if (current) { info = {}; drawMain(); }
+  if (S.setup === 'scan') await firstScan();
 })();

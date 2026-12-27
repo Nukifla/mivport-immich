@@ -49,15 +49,22 @@ def make_server(lib: Library, account: Account, port: int) -> ThreadingHTTPServe
             case "/api/refresh":
                 lib.refresh_place(b["place"])
             case "/api/scan":
-                lib.scan()
-                lib.load()
+                try:
+                    lib.progress = "Connecting to Immich"
+                    lib.scan(lambda n: setattr(lib, "progress", f"Reading photo details from Immich: {n}"))
+                    lib.progress = "Getting the places from mivport"
+                    lib.load(lambda n, total: setattr(lib, "progress", f"Getting the outlines of places: {n} of {total}"))
+                finally:
+                    lib.progress = ""
             case _:
                 raise InputError("no such action")
         return lib.state()
 
-    def mivport(path: str, b: dict) -> dict:
-        """Talk to mivport. Without the lock, so a slow answer holds nothing up."""
+    def remote(path: str, b: dict) -> dict:
+        """Talk to mivport, or try an Immich login. Without the lock, so a slow answer holds nothing up."""
         match path:
+            case "/api/immich":
+                lib.connect(b["url"], b["key"])
             case "/api/mivport":
                 status, data = account.call(b["method"], b["path"], b.get("body"))
                 if b["method"] == "DELETE" and b["path"].startswith("/v1/photos/") and status in (204, 404):
@@ -141,6 +148,8 @@ def make_server(lib: Library, account: Account, port: int) -> ThreadingHTTPServe
                     with lock:
                         state = lib.state()
                     return self.json(200, state)
+                if url.path == "/api/progress":
+                    return self.json(200, {"text": lib.progress})
                 if url.path == "/api/upload":
                     return self.json(200, uploader.status())
                 if url.path == "/api/nearby":
@@ -174,8 +183,8 @@ def make_server(lib: Library, account: Account, port: int) -> ThreadingHTTPServe
                 if not 0 < n <= MAX_BODY:
                     return self.refuse(413, "too large")
                 body = json.loads(self.rfile.read(n))
-                if self.path.startswith(("/api/mivport", "/api/log", "/api/upload/", "/api/recheck")):
-                    out = mivport(self.path, body)
+                if self.path.startswith(("/api/mivport", "/api/log", "/api/upload/", "/api/recheck", "/api/immich")):
+                    out = remote(self.path, body)
                 else:
                     with lock:
                         out = change(self.path, body)
