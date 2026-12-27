@@ -39,13 +39,14 @@ class Uploader:
 
     # ---- called by the page; each takes the library's lock itself ----
 
-    def start(self, count: int, position: bool, taken: bool) -> None:
+    def start(self, count: int, position: bool, taken: bool, places: list[str] | None = None) -> None:
+        """Queue the oldest picked photos; only those of the given places, if any are given."""
         if count < 1:
             raise InputError("Choose how many photos to upload.")
         if not self.account.token:
             raise InputError("Log in to mivport first.")
         with self.lib.lock:
-            ready = self.lib.ready()[:count]
+            ready = [p for p, place in self.lib.ready() if places is None or place["id"] in places][:count]
             if not ready:
                 raise InputError("There are no picked photos to upload.")
             now = time.time()
@@ -89,7 +90,8 @@ class Uploader:
             "failed": [{"id": i, "file": files.get(i, i), "error": e} for i, s, _, _, e in rows if s == "failed"],
             "photos": {i: s for i, s, *_ in rows},
             "batches": [{"batch": b, "photos": c} for b, c in sorted(batches.items(), reverse=True)],
-            "ready": len(ready), "with_people": [p.people > 0 for p in ready],
+            "ready": len(ready),
+            "picked": [{"place": place["id"], "label": place["label"], "people": p.people > 0} for p, place in ready],
         }
 
     def remove(self, photo_id: str | None = None, batch: float | None = None) -> int:

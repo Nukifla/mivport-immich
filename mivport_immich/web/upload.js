@@ -55,23 +55,43 @@ function draw() {
 function startForm(s, me, host) {
   const { h, run } = ui;
   // A few first, to see how they look; everything after that.
-  const count = h('input', { type: 'number', min: 1, max: s.ready, value: s.done ? s.ready : Math.min(10, s.ready), oninput: () => people() });
+  const count = h('input', { type: 'number', min: 1, oninput: () => people() }), of = h('span');
+  const places = new Map(); // id -> {label, n, box}
+  for (const p of s.picked) {
+    if (!places.has(p.place)) places.set(p.place, { label: p.label, n: 0, box: h('input', { type: 'checkbox', checked: true, onchange: () => chosen() }) });
+    places.get(p.place).n++;
+  }
+  const selected = () => s.picked.filter(p => places.get(p.place).box.checked);
+  const all = on => () => { for (const p of places.values()) p.box.checked = on; chosen(); };
+  const chosen = () => {
+    const n = selected().length;
+    count.max = n;
+    count.value = s.done ? n : Math.min(10, n);
+    of.textContent = ` of ${n} picked, oldest first`;
+    people();
+  };
   const position = h('input', { type: 'checkbox', checked: true }), taken = h('input', { type: 'checkbox', checked: true });
   const warn = h('p');
   const people = () => {
-    const n = s.with_people.slice(0, Number(count.value)).filter(Boolean).length;
+    const n = selected().slice(0, Number(count.value)).filter(p => p.people).length;
     warn.textContent = n ? `Immich found people in ${n} of these. Check that they are fine with being public.` : '';
   };
-  people();
+  chosen();
   return [h('form', { noValidate: true, onsubmit: run(async e => {
     e.preventDefault();
-    const n = Number(count.value);
-    if (!(n >= 1 && n <= s.ready)) throw new Error(`Choose from 1 to ${s.ready} photos.`);
-    await ui.api('/api/upload/start', { count: n, position: position.checked, taken: taken.checked });
+    const n = Number(count.value), most = selected().length;
+    if (!most) throw new Error('Choose at least one place.');
+    if (!(n >= 1 && n <= most)) throw new Error(`Choose from 1 to ${most} photos.`);
+    await ui.api('/api/upload/start', { count: n, position: position.checked, taken: taken.checked,
+      places: [...places].filter(([, p]) => p.box.checked).map(([id]) => id) });
     await checkUploads();
     draw();
   }) },
-    h('label', {}, 'Photos to upload ', count, ` of ${s.ready} picked, oldest first`),
+    places.size > 1 && h('fieldset', {}, h('legend', {}, 'Places'),
+      h('div.pair', {}, h('button.small', { type: 'button', onclick: all(true) }, 'All'), h('button.small', { type: 'button', onclick: all(false) }, 'None')),
+      h('div.places', {}, [...places.values()].sort((a, b) => a.label.localeCompare(b.label))
+        .map(p => h('label', {}, p.box, ` ${p.label} (${p.n})`)))),
+    h('label', {}, 'Photos to upload ', count, of),
     h('label', {}, position, ' Publish where each photo was taken'),
     h('label', {}, taken, ' Publish when each photo was taken'),
     warn,

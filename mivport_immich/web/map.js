@@ -74,7 +74,7 @@ const point = (o, id, properties) => ({ type: 'Feature', geometry: { type: 'Poin
 
 function start() {
   maplibregl.setWorkerUrl('/vendor/maplibre-gl-csp-worker.js');
-  map = new maplibregl.Map({ container: el, style: STYLE, center: [11, 56], zoom: 4, dragRotate: false, pitchWithRotate: false, cooperativeGestures: false, attributionControl: { compact: true } });
+  map = new maplibregl.Map({ container: el, style: STYLE, center: [11, 56], zoom: 4, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true } });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.addControl(new maplibregl.ScaleControl());
   map.touchZoomRotate.disableRotation();
@@ -132,7 +132,7 @@ function start() {
 
 function paint() {
   if (!ready || !wanted) return;
-  const { key, places, photos, main, outlines = [], scrollZoom } = wanted;
+  const { key, places, photos, main, outlines = [] } = wanted;
   map.getSource('outlines').setData(fc(outlines.map(geometry => ({ type: 'Feature', geometry, properties: {} }))));
   map.getSource('places').setData(fc(places.map(p => point(p, p.id, { n: p.n ?? 0, kind: p.kind ?? '', text: p.n ? `${p.label} (${p.n})` : p.label }))));
   map.getSource('photos').setData(fc([...photos].sort((a, b) => (a.id === main) - (b.id === main))
@@ -145,8 +145,6 @@ function paint() {
     pin = new maplibregl.Marker({ draggable: true, color: '#d93025' }).setLngLat([wanted.pin.lon, wanted.pin.lat]).addTo(map);
     pin.on('dragend', () => { const at = pin.getLngLat(); wanted.pin?.onMove(at.lat, at.lng); });
   }
-  // Elsewhere the wheel should scroll the page, not zoom the map.
-  map.cooperativeGestures[scrollZoom ? 'disable' : 'enable']();
   if (main) { // the small map: credits behind the (i) button
     const credits = el.querySelector('.maplibregl-ctrl-attrib');
     credits?.classList.remove('maplibregl-compact-show');

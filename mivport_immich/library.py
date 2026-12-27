@@ -112,12 +112,12 @@ class Library:
             return None
         return m.photo, self._now(c.place), c
 
-    def ready(self) -> list[Photo]:
-        """Picked photos that are neither uploaded nor waiting, oldest first."""
+    def ready(self) -> list[tuple[Photo, dict]]:
+        """Picked photos, with their places, that are neither uploaded nor waiting, oldest first."""
         busy = {i for (i,) in self.store.db.execute(
             "SELECT photo_id FROM upload WHERE target = ? AND status != 'failed'", (self.cfg.mivport_url,))}
         found = [self.uploadable(i, c) for i, c in self.store.choices().items() if i not in busy]
-        return sorted((f[0] for f in found if f), key=lambda p: (p.taken_at, p.id))
+        return sorted((f[:2] for f in found if f), key=lambda f: (f[0].taken_at, f[0].id))
 
     # ---- the review page ----
 

@@ -111,7 +111,7 @@ def go(u, count=10, **kw):
 
 
 def test_upload_and_remove(up):
-    assert up.status()["ready"] == 3 and up.status()["with_people"] == [False, True, False]
+    assert up.status()["ready"] == 3 and [p["people"] for p in up.status()["picked"]] == [False, True, False]
     s = go(up, 2)
     assert (s["done"], s["ready"], s["failed"], s["message"]) == (2, 1, [], "")
     sent = list(up.server.photos.values())
@@ -178,6 +178,15 @@ def test_changes_after_queueing_count(up):
     up.server.script = []
     up.thread.join(10)
     assert sorted(p["place"] for p in up.server.photos.values()) == [X, Y]
+
+
+def test_only_chosen_places(up):
+    up.lib.choose(["p2"], place_id=Y)
+    assert [p["place"] for p in up.status()["picked"]] == [X, Y, X]
+    with pytest.raises(InputError, match="no picked"):
+        up.start(5, True, True, [])
+    s = go(up, places=[Y])
+    assert (s["done"], s["ready"]) == (1, 2) and [p["place"] for p in up.server.photos.values()] == [Y]
 
 
 def test_private_zone_keeps_photos_back(up):

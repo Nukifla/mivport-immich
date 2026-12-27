@@ -173,7 +173,7 @@ function otherPlace(id) {
 
 function overviewMap() {
   const by = groups(), show = $('show').value;
-  return mapOf({ key: 'all ' + show, scrollZoom: true, onPlace: open, onPhoto: () => open(UNCLEAR),
+  return mapOf({ key: 'all ' + show, onPlace: open, onPhoto: () => open(UNCLEAR),
     places: [...by].filter(([id]) => id !== UNCLEAR).map(([id, ps]) => ({ ...S.places[id], n: visible(ps).length })).filter(p => p.n),
     photos: located(visible(by.get(UNCLEAR) ?? [])) }, true);
 }

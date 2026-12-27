@@ -110,6 +110,8 @@ dialog::backdrop { background: #000a }
 #up > * + * { margin-top: .9rem }
 #up form { display: grid; gap: .7rem }
 #up input[type=number] { width: 6rem }
+#up fieldset { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .8rem; margin: 0; min-width: 0 }
+#up .places { display: grid; gap: .35rem; max-height: 14rem; overflow-y: auto; margin-top: .5rem }
 #up ul { list-style: none; padding: 0; margin-bottom: 0 }
 #up li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .25rem 0 }
 #other { width: 40rem }

@@ -77,7 +77,7 @@ def make_server(lib: Library, account: Account, port: int) -> ThreadingHTTPServe
                 with lock:
                     return lib.state() | {"changed": changed, "gone": gone}
             case "/api/upload/start":
-                uploader.start(int(b["count"]), bool(b["position"]), bool(b["taken"]))
+                uploader.start(int(b["count"]), bool(b["position"]), bool(b["taken"]), b.get("places"))
             case "/api/upload/resume":
                 uploader.resume()
             case "/api/upload/pause":
