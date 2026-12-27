@@ -1,0 +1,55 @@
+# Where places come from. Reading only.
+mivport_url = "https://mivport.nukifla.com"
+
+# A photo this many metres outside a place's outline still counts.
+outline_margin_m = 100
+
+# mode: "auto"   suggest this type by itself
+#       "manual" only offered when you pick a place yourself (review page, step 2)
+#       "off"    never
+# radius_m: how far a photo may be from a place that has no outline.
+[kinds]
+marina         = { mode = "auto", radius_m = 300 }
+harbour        = { mode = "auto", radius_m = 300 }
+anchorage      = { mode = "auto", radius_m = 500 }
+mooring        = { mode = "auto", radius_m = 100 }
+
+fuel           = { mode = "manual", radius_m = 100 }
+slipway        = { mode = "manual", radius_m = 100 }
+boatyard       = { mode = "manual", radius_m = 100 }
+boat_hoist     = { mode = "manual", radius_m = 100 }
+club           = { mode = "manual", radius_m = 100 }
+harbour_office = { mode = "manual", radius_m = 100 }
+chandlery      = { mode = "manual", radius_m = 100 }
+sailmaker      = { mode = "manual", radius_m = 100 }
+boat_shop      = { mode = "manual", radius_m = 100 }
+customs        = { mode = "manual", radius_m = 100 }
+restaurant     = { mode = "manual", radius_m = 100 }
+cafe           = { mode = "manual", radius_m = 100 }
+pub            = { mode = "manual", radius_m = 100 }
+
+toilets        = { mode = "off", radius_m = 50 }
+showers        = { mode = "off", radius_m = 50 }
+laundry        = { mode = "off", radius_m = 50 }
+water          = { mode = "off", radius_m = 50 }
+electricity    = { mode = "off", radius_m = 50 }
+pump_out       = { mode = "off", radius_m = 50 }
+waste_disposal = { mode = "off", radius_m = 50 }
+supermarket    = { mode = "off", radius_m = 50 }
+convenience    = { mode = "off", radius_m = 50 }
+bakery         = { mode = "off", radius_m = 50 }
+hardware       = { mode = "off", radius_m = 50 }
+pharmacy       = { mode = "off", radius_m = 50 }
+hospital       = { mode = "off", radius_m = 50 }
+post_office    = { mode = "off", radius_m = 50 }
+bank           = { mode = "off", radius_m = 50 }
+atm            = { mode = "off", radius_m = 50 }
+other          = { mode = "off", radius_m = 50 }
+
+# Photos in a private zone are never matched. Put yours in
+# data/private.toml (kept out of git), in this form:
+#   [[zone]]
+#   name = "home"
+#   lat = 59.0
+#   lon = 18.0
+#   radius_m = 500

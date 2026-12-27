@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Photos for mivport</title>
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="/style.css">
+<body>
+<header>
+  <h1>Photos for mivport</h1>
+  <p id="total" aria-live="polite"></p>
+  <button id="overview">Map</button>
+  <button id="scan">Check Immich</button>
+  <button id="recheck">Check mivport</button>
+  <button id="upload">Upload</button>
+  <button id="account">Log in to mivport</button>
+  <button id="settings">Settings</button>
+</header>
+<div id="cols">
+  <nav aria-label="Places">
+    <div class="tools">
+      <label>Show <select id="show"><option value="todo">To review</option><option value="pick">Picked</option><option value="done">Uploaded</option><option value="all">All</option></select></label>
+      <label>Sort <select id="sort"><option value="count">Most photos</option><option value="new">Newest</option><option value="name">Name</option></select></label>
+      <label>Photos <select id="size"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="large">Large</option></select></label>
+    </div>
+    <ul id="groups"></ul>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<dialog id="viewer" tabindex="-1" aria-label="Photo"></dialog>
+<dialog id="chooser" aria-label="Choose a place"></dialog>
+<dialog id="other" aria-label="Place on mivport"></dialog>
+<dialog id="up" aria-label="Upload"></dialog>
+<dialog id="mv" aria-label="mivport"></dialog>
+<dialog id="prefs" aria-label="Settings"></dialog>
+<div id="toast" role="status"></div>
+<script src="/vendor/maplibre-gl-csp.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
